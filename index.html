@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>쇼핑몰 연동 정보 관리</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <h1>쇼핑몰 연동 정보 관리</h1>
+      <p>쇼핑몰별 API, 어드민, 상품/품절/가격 수정 지원 정보를 관리합니다.</p>
+    </div>
+    <button id="newRecordBtn" class="primary-btn" type="button">신규 등록</button>
+  </header>
+
+  <main class="layout">
+    <section class="panel list-panel" aria-label="쇼핑몰 목록">
+      <div class="panel-title-row">
+        <h2>등록 목록</h2>
+        <span id="recordCount" class="count-badge">0건</span>
+      </div>
+      <div class="search-row">
+        <input id="searchInput" type="search" placeholder="쇼핑몰명, 담당자, URL 검색">
+      </div>
+      <div id="recordList" class="record-list"></div>
+    </section>
+
+    <section class="panel form-panel" aria-label="쇼핑몰 정보 입력">
+      <div class="panel-title-row">
+        <h2 id="formTitle">신규 정보 등록</h2>
+        <button id="deleteBtn" class="danger-btn hidden" type="button">삭제</button>
+      </div>
+
+      <form id="mallForm">
+        <input id="recordId" type="hidden">
+
+        <fieldset>
+          <legend>기본 정보</legend>
+          <div class="grid two">
+            <label>
+              쇼핑몰명
+              <input id="mallName" name="mallName" required placeholder="예: 자사몰, 스마트스토어">
+            </label>
+            <label>
+              담당자
+              <input id="manager" name="manager" placeholder="담당자명">
+            </label>
+            <label>
+              API자료 위치
+              <input id="apiLocation" name="apiLocation" placeholder="문서 URL 또는 파일 위치">
+            </label>
+            <label>
+              쇼핑몰 어드민 URL
+              <input id="adminUrl" name="adminUrl" type="url" placeholder="https://">
+            </label>
+          </div>
+          <div class="grid three">
+            <label>
+              로그인 인증 여부
+              <select id="loginAuth" name="loginAuth">
+                <option value="">선택</option>
+                <option value="필요">필요</option>
+                <option value="불필요">불필요</option>
+                <option value="확인필요">확인필요</option>
+              </select>
+            </label>
+            <label>
+              옵션 삭제 가능 여부
+              <select id="optionDelete" name="optionDelete">
+                <option value="">선택</option>
+                <option value="가능">가능</option>
+                <option value="불가">불가</option>
+                <option value="확인필요">확인필요</option>
+              </select>
+            </label>
+            <label>
+              옵션 추가 가능 여부
+              <select id="optionAdd" name="optionAdd">
+                <option value="">선택</option>
+                <option value="가능">가능</option>
+                <option value="불가">불가</option>
+                <option value="확인필요">확인필요</option>
+              </select>
+            </label>
+            <label>
+              옵션 추가금액 여부
+              <select id="optionExtraPrice" name="optionExtraPrice">
+                <option value="">선택</option>
+                <option value="가능">가능</option>
+                <option value="불가">불가</option>
+                <option value="확인필요">확인필요</option>
+              </select>
+            </label>
+          </div>
+        </fieldset>
+        <div id="featureSections" class="feature-sections"></div>
+        <div class="form-actions">
+          <button id="resetBtn" class="secondary-btn" type="button">초기화</button>
+          <button class="primary-btn" type="submit">저장</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <template id="featureTemplate">
+    <fieldset class="feature-fieldset">
+      <legend></legend>
+      <div class="grid three">
+        <label>
+          지원 여부
+          <select data-field="supported">
+            <option value="">선택</option>
+            <option value="지원">지원</option>
+            <option value="미지원">미지원</option>
+            <option value="확인필요">확인필요</option>
+          </select>
+        </label>
+        <label>
+          연동 방식
+          <select data-field="method">
+            <option value="">선택</option>
+            <option value="웹">웹</option>
+            <option value="API">API</option>
+            <option value="기타">기타</option>
+            <option value="확인필요">확인필요</option>
+          </select>
+        </label>
+        <label class="wide">
+          특이사항
+          <textarea data-field="notes" rows="3" placeholder="특이사항 입력"></textarea>
+        </label>
+      </div>
+    </fieldset>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
