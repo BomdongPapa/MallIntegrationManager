@@ -7,6 +7,8 @@ const { Pool } = require("pg");
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
+const host = process.env.HOST || "0.0.0.0";
+const publicHost = process.env.PUBLIC_HOST || host;
 
 if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL 환경 변수가 필요합니다. .env.example을 참고하세요.");
@@ -24,7 +26,10 @@ function normalizeRecord(body = {}) {
   return {
     id: body.id || randomUUID(),
     mallName: String(body.mallName || "").trim(),
+    mallScript: String(body.mallScript || "").trim(),
+    mallUrl: String(body.mallUrl || "").trim(),
     manager: String(body.manager || "").trim(),
+    mallManager: String(body.mallManager || "").trim(),
     apiLocation: String(body.apiLocation || "").trim(),
     adminUrl: String(body.adminUrl || "").trim(),
     loginAuth: String(body.loginAuth || ""),
@@ -39,7 +44,10 @@ function toRecord(row) {
   return {
     id: row.id,
     mallName: row.mall_name,
+    mallScript: row.mall_script,
+    mallUrl: row.mall_url,
     manager: row.manager,
+    mallManager: row.mall_manager,
     apiLocation: row.api_location,
     adminUrl: row.admin_url,
     loginAuth: row.login_auth,
@@ -52,7 +60,7 @@ function toRecord(row) {
 }
 
 const columns = `
-  id, mall_name, manager, api_location, admin_url, login_auth,
+  id, mall_name, mall_script, mall_url, manager, mall_manager, api_location, admin_url, login_auth,
   option_delete, option_add, option_extra_price, features, updated_at`;
 
 app.get("/api/records", async (_req, res, next) => {
@@ -70,15 +78,16 @@ app.post("/api/records", async (req, res, next) => {
     if (!record.mallName) return res.status(400).json({ message: "쇼핑몰명은 필수입니다." });
 
     const values = [
-      record.id, record.mallName, record.manager, record.apiLocation, record.adminUrl,
-      record.loginAuth, record.optionDelete, record.optionAdd, record.optionExtraPrice,
+      record.id, record.mallName, record.mallScript, record.mallUrl, record.manager,
+      record.mallManager, record.apiLocation, record.adminUrl, record.loginAuth,
+      record.optionDelete, record.optionAdd, record.optionExtraPrice,
       JSON.stringify(record.features),
     ];
     const { rows } = await pool.query(
       `INSERT INTO mall_records (
-        id, mall_name, manager, api_location, admin_url, login_auth,
+        id, mall_name, mall_script, mall_url, manager, mall_manager, api_location, admin_url, login_auth,
         option_delete, option_add, option_extra_price, features
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb)
       RETURNING ${columns}`,
       values,
     );
@@ -94,14 +103,16 @@ app.put("/api/records/:id", async (req, res, next) => {
     if (!record.mallName) return res.status(400).json({ message: "쇼핑몰명은 필수입니다." });
 
     const values = [
-      record.id, record.mallName, record.manager, record.apiLocation, record.adminUrl,
-      record.loginAuth, record.optionDelete, record.optionAdd, record.optionExtraPrice,
+      record.id, record.mallName, record.mallScript, record.mallUrl, record.manager,
+      record.mallManager, record.apiLocation, record.adminUrl, record.loginAuth,
+      record.optionDelete, record.optionAdd, record.optionExtraPrice,
       JSON.stringify(record.features),
     ];
     const { rows } = await pool.query(
       `UPDATE mall_records SET
-        mall_name=$2, manager=$3, api_location=$4, admin_url=$5, login_auth=$6,
-        option_delete=$7, option_add=$8, option_extra_price=$9, features=$10::jsonb,
+        mall_name=$2, mall_script=$3, mall_url=$4, manager=$5, mall_manager=$6,
+        api_location=$7, admin_url=$8, login_auth=$9, option_delete=$10,
+        option_add=$11, option_extra_price=$12, features=$13::jsonb,
         updated_at=NOW()
        WHERE id=$1 RETURNING ${columns}`,
       values,
@@ -129,7 +140,17 @@ app.use((error, _req, res, _next) => {
 });
 
 pool.query("SELECT 1")
-  .then(() => app.listen(port, () => console.log(`http://localhost:${port}`)))
+  .then(() => {
+    const server = app.listen(port, host, () => {
+      const portSuffix = port === 80 ? "" : `:${port}`;
+      console.log(`Server listening at http://${publicHost}${portSuffix}`);
+    });
+
+    server.on("error", (error) => {
+      console.error(`Server start failed (${host}:${port}):`, error.message);
+      process.exit(1);
+    });
+  })
   .catch((error) => {
     console.error("PostgreSQL 연결 실패:", error.message);
     process.exit(1);
