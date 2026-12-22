@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS mall_records (
-  id UUID PRIMARY KEY,
+  id TEXT PRIMARY KEY,
   mall_name TEXT NOT NULL,
   mall_script TEXT NOT NULL DEFAULT '',
   mall_url TEXT NOT NULL DEFAULT '',
@@ -14,6 +14,11 @@ CREATE TABLE IF NOT EXISTS mall_records (
   features JSONB NOT NULL DEFAULT '{}'::jsonb,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Keep existing UUID identifiers while allowing name-only objects to use their
+-- name directly as an identifier.
+ALTER TABLE mall_records
+  ALTER COLUMN id TYPE TEXT USING id::text;
 
 ALTER TABLE mall_records
   ADD COLUMN IF NOT EXISTS mall_script TEXT NOT NULL DEFAULT '',

@@ -19,6 +19,7 @@ const newRecordBtn = document.querySelector("#newRecordBtn");
 const searchInput = document.querySelector("#searchInput");
 const recordList = document.querySelector("#recordList");
 const recordCount = document.querySelector("#recordCount");
+const exportExcelBtn = document.querySelector("#exportExcelBtn");
 const featureSections = document.querySelector("#featureSections");
 const featureTemplate = document.querySelector("#featureTemplate");
 
@@ -87,7 +88,9 @@ function createFeatureSections() {
     legend.textContent = feature.label;
 
     node.querySelectorAll("[data-field]").forEach((input) => {
-      input.name = `${feature.key}.${input.dataset.field}`;
+      const fieldName = `${feature.key}.${input.dataset.field}`;
+      input.name = fieldName;
+      input.id = fieldName;
     });
 
     featureSections.appendChild(node);
@@ -197,9 +200,9 @@ function resetForm() {
   document.querySelector("#mallName").focus();
 }
 
-function renderRecords() {
+function getFilteredRecords() {
   const keyword = searchInput.value.trim().toLowerCase();
-  const filtered = records.filter((record) => {
+  return records.filter((record) => {
     const searchable = [
       record.mallName,
       record.mallScript,
@@ -212,8 +215,13 @@ function renderRecords() {
 
     return searchable.includes(keyword);
   });
+}
 
-  recordCount.textContent = `${records.length}건`;
+function renderRecords() {
+  const keyword = searchInput.value.trim().toLowerCase();
+  const filtered = getFilteredRecords();
+
+  recordCount.textContent = `${filtered.length}건`;
   recordList.innerHTML = "";
 
   if (filtered.length === 0) {
@@ -225,7 +233,7 @@ function renderRecords() {
   }
 
   filtered
-    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
+    .sort((a, b) => (a.mallName || "").localeCompare(b.mallName || "", "ko"))
     .forEach((record) => {
       const item = document.createElement("button");
       item.type = "button";
@@ -235,7 +243,6 @@ function renderRecords() {
       item.innerHTML = `
         <strong>${escapeHtml(record.mallName || "이름 없음")}</strong>
         <span>담당자: ${escapeHtml(record.manager || "-")}</span>
-        <span>${escapeHtml(record.adminUrl || record.apiLocation || "-")}</span>
       `;
 
       item.addEventListener("click", () => fillForm(record));
@@ -253,6 +260,80 @@ function escapeHtml(value) {
   }[char]));
 }
 
+function escapeXml(value) {
+  return String(value ?? "").replace(/[&<>\"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&apos;",
+  }[char]));
+}
+
+const EXPORT_COLUMNS = [
+  ["쇼핑몰", (record) => record.mallName],
+  ["쇼핑몰 스크립트", (record) => record.mallScript],
+  ["쇼핑몰 URL", (record) => record.mallUrl],
+  ["담당자", (record) => record.manager],
+  ["쇼핑몰 담당자/연락처/이메일", (record) => record.mallManager],
+  ["API 자료 위치", (record) => record.apiLocation],
+  ["쇼핑몰 어드민 URL", (record) => record.adminUrl],
+  ["로그인 인증 여부", (record) => record.loginAuth],
+  ["옵션 삭제 가능 여부", (record) => record.optionDelete],
+  ["옵션 추가 가능 여부", (record) => record.optionAdd],
+  ["옵션 추가금액 여부", (record) => record.optionExtraPrice],
+  ...FEATURES.flatMap((feature) => [
+    [`${feature.label} - 지원 여부`, (record) => record.features?.[feature.key]?.supported],
+    [`${feature.label} - 연동 방식`, (record) => record.features?.[feature.key]?.method],
+    [`${feature.label} - 특이사항`, (record) => record.features?.[feature.key]?.notes],
+  ]),
+];
+
+function exportRecordsToExcel() {
+  const filtered = getFilteredRecords()
+    .sort((a, b) => (a.mallName || "").localeCompare(b.mallName || "", "ko"));
+
+  if (filtered.length === 0) {
+    alert("엑셀로 저장할 조회 결과가 없습니다.");
+    return;
+  }
+
+  const headerRow = EXPORT_COLUMNS.map(([label]) =>
+    `<Cell ss:StyleID="header"><Data ss:Type="String">${escapeXml(label)}</Data></Cell>`,
+  ).join("");
+  const rows = filtered.map((record) => {
+    const cells = EXPORT_COLUMNS.map(([, getValue]) =>
+      `<Cell ss:StyleID="value"><Data ss:Type="String">${escapeXml(getValue(record))}</Data></Cell>`,
+    ).join("");
+    return `<Row>${cells}</Row>`;
+  }).join("");
+
+  const workbook = `<?xml version="1.0" encoding="UTF-8"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Styles>
+    <Style ss:ID="header"><Font ss:Bold="1"/><Interior ss:Color="#E7F5F3" ss:Pattern="Solid"/><Alignment ss:Vertical="Center" ss:WrapText="1"/></Style>
+    <Style ss:ID="value"><Alignment ss:Vertical="Top" ss:WrapText="1"/></Style>
+  </Styles>
+  <Worksheet ss:Name="등록 목록">
+    <Table>
+      ${EXPORT_COLUMNS.map(() => '<Column ss:Width="150"/>').join("")}
+      <Row ss:Height="32">${headerRow}</Row>${rows}
+    </Table>
+  </Worksheet>
+</Workbook>`;
+
+  const blob = new Blob([workbook], { type: "application/vnd.ms-excel;charset=utf-8" });
+  const downloadLink = document.createElement("a");
+  const date = new Date().toISOString().slice(0, 10);
+  downloadLink.href = URL.createObjectURL(blob);
+  downloadLink.download = `쇼핑몰_등록목록_${date}.xls`;
+  document.body.appendChild(downloadLink);
+  downloadLink.click();
+  downloadLink.remove();
+  setTimeout(() => URL.revokeObjectURL(downloadLink.href), 0);
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
 
@@ -268,8 +349,9 @@ form.addEventListener("submit", async (event) => {
     if (index >= 0) records[index] = saved;
     else records.push(saved);
     fillForm(saved);
+    alert(isUpdate ? "수정이 완료되었습니다." : "저장이 완료되었습니다.");
   } catch (error) {
-    alert(error.message);
+    alert(`저장에 실패했습니다.\n${error.message}`);
   }
 });
 
@@ -288,6 +370,7 @@ deleteBtn.addEventListener("click", async () => {
 
 resetBtn.addEventListener("click", resetForm);
 newRecordBtn.addEventListener("click", resetForm);
+exportExcelBtn.addEventListener("click", exportRecordsToExcel);
 searchInput.addEventListener("input", renderRecords);
 form.addEventListener("change", (event) => {
   if (event.target.matches("select")) updateStatusColor(event.target);

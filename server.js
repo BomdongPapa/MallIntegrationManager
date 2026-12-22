@@ -23,9 +23,17 @@ app.use(express.json({ limit: "1mb" }));
 app.use(express.static(__dirname));
 
 function normalizeRecord(body = {}) {
+  const isNameOnlyObject =
+    body &&
+    typeof body === "object" &&
+    Object.keys(body).length === 1 &&
+    Object.hasOwn(body, "name");
+  const name = String(body.name || "").trim();
+
   return {
-    id: body.id || randomUUID(),
-    mallName: String(body.mallName || "").trim(),
+    // Legacy name-only objects use their name as a stable, readable identifier.
+    id: body.id || (isNameOnlyObject && name ? name : randomUUID()),
+    mallName: String(body.mallName || name).trim(),
     mallScript: String(body.mallScript || "").trim(),
     mallUrl: String(body.mallUrl || "").trim(),
     manager: String(body.manager || "").trim(),

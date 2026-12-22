@@ -19,7 +19,10 @@
     <section class="panel list-panel" aria-label="쇼핑몰 목록">
       <div class="panel-title-row">
         <h2>등록 목록</h2>
-        <span id="recordCount" class="count-badge">0건</span>
+        <div class="list-actions">
+          <button id="exportExcelBtn" class="secondary-btn export-btn" type="button">엑셀 저장</button>
+          <span id="recordCount" class="count-badge">0건</span>
+        </div>
       </div>
       <div class="search-row">
         <input id="searchInput" type="search" placeholder="쇼핑몰명, 담당자, URL 검색">
@@ -56,7 +59,7 @@
               <input id="manager" name="manager" required placeholder="담당자명">
             </label>
             <label>
-              쇼핑몰 담당자
+              쇼핑몰 담당자/연락처/이메일
               <input id="mallManager" name="mallManager" placeholder="쇼핑몰 측 담당자명">
             </label>
             <label>
@@ -68,6 +71,7 @@
               <input id="adminUrl" name="adminUrl" type="text" placeholder="https://">
             </label>
           </div>
+          <div>&nbsp;</div>
           <div class="grid three">
             <label>
               로그인 인증 여부
