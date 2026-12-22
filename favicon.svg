@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>EC-Monitor</title>
+  <rect width="32" height="32" rx="7" fill="#1d4ed8"/>
+  <rect x="4" y="6" width="24" height="16" rx="2.5" fill="#fff"/>
+  <path d="M14 22h4v3h4v2.5H10V25h4z" fill="#fff"/>
+  <path d="M7 14.5h4.5l2.5-4.5 4 8 2.5-3.5H25" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
