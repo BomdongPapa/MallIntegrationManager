@@ -22,8 +22,35 @@ const recordCount = document.querySelector("#recordCount");
 const exportExcelBtn = document.querySelector("#exportExcelBtn");
 const featureSections = document.querySelector("#featureSections");
 const featureTemplate = document.querySelector("#featureTemplate");
+const productOptionTemplate = document.querySelector("#productOptionTemplate");
+
+const formView = document.querySelector("#formView");
+const overviewView = document.querySelector("#overviewView");
+const overviewHead = document.querySelector("#overviewHead");
+const overviewBody = document.querySelector("#overviewBody");
+const overviewCount = document.querySelector("#overviewCount");
+const overviewSearch = document.querySelector("#overviewSearch");
+const overviewExportBtn = document.querySelector("#overviewExportBtn");
+const viewButtons = document.querySelectorAll("[data-view]");
+const themeToggle = document.querySelector("#themeToggle");
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
 let records = [];
+let overviewSort = { index: 0, direction: 1 };
+
+function setTheme(theme) {
+  const isDark = theme === "dark";
+  document.documentElement.dataset.theme = theme;
+  themeToggle.textContent = isDark ? "☀ 다크모드 끄기" : "☾ 다크모드 켜기";
+}
+
+function getSavedTheme() {
+  try {
+    return localStorage.getItem("theme");
+  } catch {
+    return null;
+  }
+}
 
 async function loadRecords() {
   try {
@@ -38,6 +65,7 @@ async function loadRecords() {
   } catch (error) {
     console.error(error);
     recordList.innerHTML = '<div class="empty-state">데이터베이스에 연결할 수 없습니다.</div>';
+    renderOverviewMessage("데이터베이스에 연결할 수 없습니다.");
   }
 }
 
@@ -77,8 +105,6 @@ async function migrateLegacyRecords() {
 }
 
 function createFeatureSections() {
-  featureSections.innerHTML = "";
-
   FEATURES.forEach((feature) => {
     const node = featureTemplate.content.cloneNode(true);
     const fieldset = node.querySelector("fieldset");
@@ -92,6 +118,11 @@ function createFeatureSections() {
       input.name = fieldName;
       input.id = fieldName;
     });
+
+    // 옵션 관련 항목은 상품등록 섹션의 특이사항 위에 둡니다.
+    if (feature.key === "productRegister") {
+      node.querySelector(".wide").before(productOptionTemplate.content.cloneNode(true));
+    }
 
     featureSections.appendChild(node);
   });
@@ -129,7 +160,10 @@ function setValue(id, value) {
 }
 
 function collectFormData() {
-  const features = {};
+  // 로그인 인증방법/특이사항은 별도 DB 컬럼 없이 features(JSONB)에 함께 저장합니다.
+  const features = {
+    login: { method: getValue("loginMethod"), notes: getValue("loginNotes") },
+  };
 
   FEATURES.forEach((feature) => {
     const section = document.querySelector(`[data-feature="${feature.key}"]`);
@@ -174,6 +208,8 @@ function fillForm(record) {
   setValue("apiLocation", record.apiLocation);
   setValue("adminUrl", record.adminUrl);
   setValue("loginAuth", record.loginAuth);
+  setValue("loginMethod", record.features?.login?.method);
+  setValue("loginNotes", record.features?.login?.notes);
   setValue("optionDelete", record.optionDelete);
   setValue("optionAdd", record.optionAdd);
   setValue("optionExtraPrice", record.optionExtraPrice);
@@ -220,6 +256,7 @@ function getFilteredRecords() {
 function renderRecords() {
   const keyword = searchInput.value.trim().toLowerCase();
   const filtered = getFilteredRecords();
+  renderOverview();
 
   recordCount.textContent = `${filtered.length}건`;
   recordList.innerHTML = "";
@@ -250,6 +287,102 @@ function renderRecords() {
     });
 }
 
+// 기능별 연동 방식을 보여주고, 지원하지 않는 기능은 "미지원"으로 구분합니다.
+function getFeatureMethod(record, key) {
+  const feature = record.features?.[key];
+  if (feature?.supported === "미지원") return "미지원";
+  return feature?.method || "-";
+}
+
+// 인증 여부와 인증방법을 "필요/SMS"처럼 합쳐 보여주고, 둘 다 없으면 미입력(-)으로 둡니다.
+function getLoginSummary(record) {
+  const method = record.features?.login?.method;
+  if (!record.loginAuth && !method) return "-";
+  return `${record.loginAuth || "-"}/${method || "-"}`;
+}
+
+const OVERVIEW_COLUMNS = [
+  { label: "쇼핑몰명", type: "name", value: (record) => record.mallName || "이름 없음" },
+  { label: "담당자", value: (record) => record.manager || "-" },
+  { label: "로그인 인증", value: getLoginSummary },
+  ...FEATURES.map((feature) => ({
+    label: feature.label,
+    type: "method",
+    value: (record) => getFeatureMethod(record, feature.key),
+  })),
+];
+
+const METHOD_CLASSES = { API: "method-api", 웹: "method-web", 미지원: "method-unsupported" };
+
+function renderOverviewCell(column, record) {
+  const value = column.value(record);
+  const text = escapeHtml(value);
+
+  if (column.type === "name") return `<td><button type="button" class="overview-name">${text}</button></td>`;
+  if (value === "-") return '<td class="overview-none">-</td>';
+  if (column.type === "method") {
+    return `<td><span class="method-badge ${METHOD_CLASSES[value] || ""}">${text}</span></td>`;
+  }
+  return `<td>${text}</td>`;
+}
+
+function renderOverviewMessage(message) {
+  overviewBody.innerHTML =
+    `<tr><td colspan="${OVERVIEW_COLUMNS.length}" class="empty-state">${escapeHtml(message)}</td></tr>`;
+}
+
+function renderOverviewHead() {
+  overviewHead.innerHTML = OVERVIEW_COLUMNS.map((column, index) => {
+    const active = index === overviewSort.index;
+    const ascending = overviewSort.direction === 1;
+    const ariaSort = active ? (ascending ? "ascending" : "descending") : "none";
+    const arrow = active ? (ascending ? "▲" : "▼") : "";
+    return `<th scope="col" aria-sort="${ariaSort}"><button type="button" data-column="${index}">${column.label}<span aria-hidden="true">${arrow}</span></button></th>`;
+  }).join("");
+}
+
+function renderOverview() {
+  const filtered = getFilteredRecords();
+  const { value } = OVERVIEW_COLUMNS[overviewSort.index];
+
+  overviewCount.textContent = `${filtered.length}건`;
+  if (filtered.length === 0) {
+    renderOverviewMessage(searchInput.value.trim() ? "검색 결과가 없습니다." : "등록된 정보가 없습니다.");
+    return;
+  }
+
+  overviewBody.innerHTML = "";
+  filtered
+    .sort((a, b) => {
+      const [first, second] = [value(a), value(b)];
+      const byName = (a.mallName || "").localeCompare(b.mallName || "", "ko");
+      // 미입력(-) 항목은 정렬 방향과 관계없이 항상 뒤에 둡니다.
+      if ((first === "-") !== (second === "-")) return first === "-" ? 1 : -1;
+      return first.localeCompare(second, "ko") * overviewSort.direction || byName;
+    })
+    .forEach((record) => {
+      const row = document.createElement("tr");
+      row.innerHTML = OVERVIEW_COLUMNS.map((column) => renderOverviewCell(column, record)).join("");
+      row.addEventListener("click", () => {
+        fillForm(record);
+        setView("form");
+        window.scrollTo(0, 0);
+      });
+      overviewBody.appendChild(row);
+    });
+}
+
+function setView(view) {
+  const isOverview = view === "overview";
+  formView.classList.toggle("hidden", isOverview);
+  overviewView.classList.toggle("hidden", !isOverview);
+  viewButtons.forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.view === view));
+  });
+  // 새로고침해도 보던 화면이 유지되도록 주소에 표시합니다.
+  history.replaceState(null, "", isOverview ? "#overview" : location.pathname + location.search);
+}
+
 function escapeHtml(value) {
   return value.replace(/[&<>"']/g, (char) => ({
     "&": "&amp;",
@@ -271,20 +404,24 @@ function escapeXml(value) {
 }
 
 const EXPORT_COLUMNS = [
-  ["쇼핑몰", (record) => record.mallName],
-  ["쇼핑몰 스크립트", (record) => record.mallScript],
-  ["쇼핑몰 URL", (record) => record.mallUrl],
+  ["쇼핑몰명", (record) => record.mallName],
   ["담당자", (record) => record.manager],
-  ["쇼핑몰 담당자/연락처/이메일", (record) => record.mallManager],
-  ["API 자료 위치", (record) => record.apiLocation],
+  ["쇼핑몰 스크립트명", (record) => record.mallScript],
   ["쇼핑몰 어드민 URL", (record) => record.adminUrl],
+  ["쇼핑몰 URL", (record) => record.mallUrl],
+  ["API 자료 위치", (record) => record.apiLocation],
+  ["쇼핑몰 담당자 정보", (record) => record.mallManager],
   ["로그인 인증 여부", (record) => record.loginAuth],
-  ["옵션 삭제 가능 여부", (record) => record.optionDelete],
-  ["옵션 추가 가능 여부", (record) => record.optionAdd],
-  ["옵션 추가금액 여부", (record) => record.optionExtraPrice],
+  ["로그인 인증방법", (record) => record.features?.login?.method],
+  ["로그인 특이사항", (record) => record.features?.login?.notes],
   ...FEATURES.flatMap((feature) => [
     [`${feature.label} - 지원 여부`, (record) => record.features?.[feature.key]?.supported],
     [`${feature.label} - 연동 방식`, (record) => record.features?.[feature.key]?.method],
+    ...(feature.key === "productRegister" ? [
+      ["옵션 삭제 가능 여부", (record) => record.optionDelete],
+      ["옵션 추가 가능 여부", (record) => record.optionAdd],
+      ["옵션 추가금액 여부", (record) => record.optionExtraPrice],
+    ] : []),
     [`${feature.label} - 특이사항`, (record) => record.features?.[feature.key]?.notes],
   ]),
 ];
@@ -369,12 +506,55 @@ deleteBtn.addEventListener("click", async () => {
 });
 
 resetBtn.addEventListener("click", resetForm);
-newRecordBtn.addEventListener("click", resetForm);
+newRecordBtn.addEventListener("click", () => {
+  setView("form");
+  resetForm();
+});
+viewButtons.forEach((button) => {
+  button.addEventListener("click", () => setView(button.dataset.view));
+});
+overviewHead.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-column]");
+  if (!button) return;
+  const index = Number(button.dataset.column);
+  overviewSort = {
+    index,
+    direction: index === overviewSort.index ? -overviewSort.direction : 1,
+  };
+  renderOverviewHead();
+  renderOverview();
+  overviewHead.querySelector(`[data-column="${index}"]`).focus();
+});
+overviewExportBtn.addEventListener("click", exportRecordsToExcel);
+overviewSearch.addEventListener("input", () => {
+  searchInput.value = overviewSearch.value;
+  renderRecords();
+});
 exportExcelBtn.addEventListener("click", exportRecordsToExcel);
-searchInput.addEventListener("input", renderRecords);
+searchInput.addEventListener("input", () => {
+  overviewSearch.value = searchInput.value;
+  renderRecords();
+});
 form.addEventListener("change", (event) => {
   if (event.target.matches("select")) updateStatusColor(event.target);
 });
 
+themeToggle.addEventListener("click", () => {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  setTheme(theme);
+  try {
+    localStorage.setItem("theme", theme);
+  } catch {
+    // 저장소를 쓸 수 없으면 현재 화면에만 적용합니다.
+  }
+});
+// 직접 고른 테마가 없을 때만 시스템 설정 변경을 따라갑니다.
+systemDark.addEventListener("change", () => {
+  if (!getSavedTheme()) setTheme(systemDark.matches ? "dark" : "light");
+});
+
+setTheme(document.documentElement.dataset.theme);
 createFeatureSections();
+renderOverviewHead();
+setView(location.hash === "#overview" ? "overview" : "form");
 loadRecords();

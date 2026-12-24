@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>EC-Monitor 쇼핑몰 연동 정보 관리</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    // 화면이 그려지기 전에 테마를 정해 깜빡임을 막습니다.
+    (() => {
+      let theme = null;
+      try { theme = localStorage.getItem("theme"); } catch {}
+      if (theme !== "dark" && theme !== "light") {
+        theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -13,10 +24,17 @@
       <h1><img class="app-logo" src="favicon.svg" alt="EC-Monitor">쇼핑몰 연동 정보 관리</h1>
       <p>쇼핑몰별 API, 어드민, 상품/품절/가격 수정 지원 정보를 관리합니다.</p>
     </div>
-    <button id="newRecordBtn" class="primary-btn" type="button">신규 등록</button>
+    <div class="header-actions">
+      <div class="view-toggle" role="group" aria-label="화면 전환">
+        <button type="button" data-view="form" aria-pressed="true">상세 관리</button>
+        <button type="button" data-view="overview" aria-pressed="false">한눈에 보기</button>
+      </div>
+      <button id="themeToggle" class="secondary-btn" type="button">☾ 다크모드 켜기</button>
+      <button id="newRecordBtn" class="primary-btn" type="button">신규 등록</button>
+    </div>
   </header>
 
-  <main class="layout">
+  <main id="formView" class="layout">
     <section class="panel list-panel" aria-label="쇼핑몰 목록">
       <div class="panel-title-row">
         <h2>등록 목록</h2>
@@ -48,72 +66,86 @@
               <input id="mallName" name="mallName" required placeholder="예: 자사몰, 스마트스토어">
             </label>
             <label>
-              쇼핑몰 스크립트
-              <input id="mallScript" name="mallScript" placeholder="예: 카페24, 고도몰">
+              담당자
+              <input id="manager" name="manager" required placeholder="담당자명">
+            </label>
+            <label>
+              쇼핑몰 스크립트명
+              <input id="mallScript" name="mallScript" placeholder="예: auction, gmarket">
+            </label>
+            <label>
+              쇼핑몰 어드민 URL
+              <input id="adminUrl" name="adminUrl" type="text" placeholder="https://">
             </label>
             <label>
               쇼핑몰 URL
               <input id="mallUrl" name="mallUrl" type="url" placeholder="https://">
             </label>
             <label>
-              담당자
-              <input id="manager" name="manager" required placeholder="담당자명">
-            </label>
-            <label>
-              쇼핑몰 담당자/연락처/이메일
-              <input id="mallManager" name="mallManager" placeholder="쇼핑몰 측 담당자명">
-            </label>
-            <label>
-              API자료 위치
+              API 자료 위치
               <input id="apiLocation" name="apiLocation" placeholder="문서 URL 또는 파일 위치">
             </label>
             <label>
-              쇼핑몰 어드민 URL
-              <input id="adminUrl" name="adminUrl" type="text" placeholder="https://">
-            </label>
-          </div>
-          <div>&nbsp;</div>
-          <div class="grid three">
-            <label>
-              로그인 인증 여부
-              <select id="loginAuth" name="loginAuth">
-                <option value="">선택</option>
-                <option value="필요">필요</option>
-                <option value="불필요">불필요</option>
-              </select>
-            </label>
-            <label>
-              옵션 삭제 가능 여부
-              <select id="optionDelete" name="optionDelete">
-                <option value="">선택</option>
-                <option value="가능">가능</option>
-                <option value="불가">불가</option>
-              </select>
-            </label>
-            <label>
-              옵션 추가 가능 여부
-              <select id="optionAdd" name="optionAdd">
-                <option value="">선택</option>
-                <option value="가능">가능</option>
-                <option value="불가">불가</option>
-              </select>
-            </label>
-            <label>
-              옵션 추가금액 여부
-              <select id="optionExtraPrice" name="optionExtraPrice">
-                <option value="">선택</option>
-                <option value="가능">가능</option>
-                <option value="불가">불가</option>
-              </select>
+              쇼핑몰 담당자 정보
+              <input id="mallManager" name="mallManager" placeholder="담당자명 / 연락처 / 이메일">
             </label>
           </div>
         </fieldset>
-        <div id="featureSections" class="feature-sections"></div>
+        <div id="featureSections" class="feature-sections">
+          <fieldset class="feature-fieldset">
+            <legend>로그인정보</legend>
+            <div class="grid three">
+              <label>
+                로그인 인증 여부
+                <select id="loginAuth" name="loginAuth">
+                  <option value="">선택</option>
+                  <option value="필요">필요</option>
+                  <option value="불필요">불필요</option>
+                </select>
+              </label>
+              <label>
+                인증방법
+                <select id="loginMethod" name="loginMethod">
+                  <option value="">선택</option>
+                  <option value="SMS">SMS</option>
+                  <option value="OTP">OTP</option>
+                  <option value="E-mail">E-mail</option>
+                  <option value="기타">기타</option>
+                </select>
+              </label>
+              <label class="wide">
+                특이사항
+                <textarea id="loginNotes" name="loginNotes" rows="3" placeholder="특이사항 입력"></textarea>
+              </label>
+            </div>
+          </fieldset>
+        </div>
         <div class="form-actions">
           <button id="resetBtn" class="secondary-btn" type="button">초기화</button>
           <button class="primary-btn" type="submit">저장</button>
         </div>
       </form>
+    </section>
+  </main>
+
+  <main id="overviewView" class="overview hidden">
+    <section class="panel" aria-label="쇼핑몰 연동 현황">
+      <div class="panel-title-row">
+        <h2>연동 현황</h2>
+        <div class="list-actions">
+          <button id="overviewExportBtn" class="secondary-btn export-btn" type="button">엑셀 저장</button>
+          <span id="overviewCount" class="count-badge">0건</span>
+        </div>
+      </div>
+      <div class="search-row">
+        <input id="overviewSearch" type="search" aria-label="쇼핑몰 검색" placeholder="쇼핑몰명, 담당자, URL 검색">
+      </div>
+      <div class="overview-scroll">
+        <table class="overview-table">
+          <thead><tr id="overviewHead"></tr></thead>
+          <tbody id="overviewBody"></tbody>
+        </table>
+      </div>
     </section>
   </main>
 
@@ -144,6 +176,35 @@
         </label>
       </div>
     </fieldset>
+  </template>
+
+  <template id="productOptionTemplate">
+    <div class="grid three wide">
+      <label>
+        옵션 삭제 가능 여부
+        <select id="optionDelete" name="optionDelete">
+          <option value="">선택</option>
+          <option value="가능">가능</option>
+          <option value="불가">불가</option>
+        </select>
+      </label>
+      <label>
+        옵션 추가 가능 여부
+        <select id="optionAdd" name="optionAdd">
+          <option value="">선택</option>
+          <option value="가능">가능</option>
+          <option value="불가">불가</option>
+        </select>
+      </label>
+      <label>
+        옵션 추가금액 여부
+        <select id="optionExtraPrice" name="optionExtraPrice">
+          <option value="">선택</option>
+          <option value="가능">가능</option>
+          <option value="불가">불가</option>
+        </select>
+      </label>
+    </div>
   </template>
 
   <script src="app.js"></script>
